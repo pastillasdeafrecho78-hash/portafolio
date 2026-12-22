@@ -17,6 +17,7 @@ const textArea = {
 const holes = { huella: [50, 31], hueso: [17, 23], circulo: [50, 15], corazon: [30, 23] };
 const colors = {
   naranja: { name: 'Naranja', hex: '#c44f20' },
+  amarillo: { name: 'Amarillo', hex: '#f9dc36' },
   dorado: { name: 'Dorado', hex: '#e5b953' },
   rojo: { name: 'Rojo', hex: '#d34742' },
   azul: { name: 'Azul', hex: '#4381dd' },
