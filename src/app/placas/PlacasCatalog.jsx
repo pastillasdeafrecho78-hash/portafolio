@@ -20,6 +20,7 @@ const colors = {
   dorado: { name: 'Dorado', hex: '#e5b953' },
   rojo: { name: 'Rojo', hex: '#d34742' },
   azul: { name: 'Azul', hex: '#4381dd' },
+  verde: { name: 'Verde', hex: '#236644' },
   negro: { name: 'Negro', hex: '#211f24' },
   blanco: { name: 'Blanco', hex: '#f2eee5' },
 };
@@ -98,14 +99,14 @@ export default function PlacasCatalog({ catalog }) {
   const [modelId, setModelId] = useState(catalog.models[0].id);
   const [name, setName] = useState('');
   const [fits, setFits] = useState(true);
-  const [variant, setVariant] = useState('normal');
+  const [withNfc, setWithNfc] = useState(false);
+  const [withAirTag, setWithAirTag] = useState(false);
   const [colorsByModel, setColorsByModel] = useState({});
   const [pieces, setPieces] = useState([]);
   const [summary, setSummary] = useState(false);
   const summaryHeading = useRef(null);
 
   const custom = mode === 'custom';
-  const withNfc = variant === 'nfc';
   const model = catalog.models.find(({ id }) => id === modelId);
   function paletteFor(id) {
     const selection = colorsByModel[id] ?? defaultColors;
@@ -139,8 +140,6 @@ export default function PlacasCatalog({ catalog }) {
   function addPiece(event) {
     event.preventDefault();
     const form = event.currentTarget;
-    const data = new FormData(form);
-    const notes = String(data.get('notes') ?? '').trim();
     const pieceName = name.trim();
     if (!pieceName) {
       form.elements.name.setCustomValidity('Escribe un nombre para esta pieza.');
@@ -148,20 +147,19 @@ export default function PlacasCatalog({ catalog }) {
       return;
     }
     const lines = [
-      ['Producto', data.get('product') + ' impreso en 3D'],
+      ['Producto', 'Placa para collar impresa en 3D'],
       ['Figura', model.name + (model.confirmed ? '' : ' (fabricación por confirmar)')],
       ['Nombre personalizado', pieceName],
       ['Tamaño aproximado', dimensions],
       ['Colores', palette.description],
-      ['Versión', withNfc ? 'Con NFC' : 'Sin NFC'],
+      ['NFC', withNfc ? 'Sí' : 'No'],
+      ['AirTag', withAirTag ? 'Sí' : 'No'],
       ...(!fits ? [['Legibilidad', 'Solicito revisar el nombre y su tamaño antes de fabricar.']] : []),
-      ...(notes ? [['Observaciones', notes]] : []),
     ];
-    const piece = { id: crypto.randomUUID(), lines, name: pieceName, model: model.name, palette: palette.description, withNfc };
+    const piece = { id: crypto.randomUUID(), lines, name: pieceName, model: model.name, palette: palette.description, withNfc, withAirTag };
     setPieces((current) => [...current, piece]);
     setSummary(false);
     setName('');
-    form.elements.notes.value = '';
     form.elements.name.focus({ preventScroll: true });
   }
 
@@ -182,14 +180,14 @@ export default function PlacasCatalog({ catalog }) {
     ? `https://wa.me/${catalog.whatsapp}?text=${encodeURIComponent(message)}`
     : null;
 
-  const customMessage = 'Hola, quiero cotizar un diseño personalizado para una placa o llavero. Les comparto mi referencia por aquí.';
+  const customMessage = 'Hola, quiero cotizar una placa para collar con diseño personalizado. Les comparto mi referencia por aquí.';
   const customLink = catalog.whatsapp ? `https://wa.me/${catalog.whatsapp}?text=${encodeURIComponent(customMessage)}` : null;
 
   return (
     <main id="main" className={`container-page ${styles.main}`}>
       <header className={styles.intro}>
-        <h1>Placas para collar con NFC</h1>
-        <p>Elige la forma y ponle el nombre de tu mascota. Si alguien la encuentra, puede acercar su celular a la placa y abrir su ficha para contactarte.</p>
+        <h1>Placas para collar</h1>
+        <p>Elige la forma y ponle el nombre de tu mascota. Si agregas NFC, quien la encuentre puede acercar su celular a la placa y abrir su ficha para contactarte.</p>
         <div className={styles.portalLinks}>
           <a href="https://thinkdeep-mascotas.vercel.app/m/demo" className="button button-primary">Ver la ficha de Luna</a>
           <a href="https://thinkdeep-mascotas.vercel.app/mascotas" className={styles.textLink}>Administrar mi placa</a>
@@ -262,9 +260,6 @@ export default function PlacasCatalog({ catalog }) {
           <div className={styles.layout}>
             <section className={styles.panel}>
               <h2>Personaliza tu pieza</h2>
-              <label>Tipo de pieza
-                <select name="product"><option>Placa para collar</option><option>Llavero</option></select>
-              </label>
               <label>Nombre para la pieza
                 <input name="name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder="Ej. Luna" aria-describedby="name-help" />
               </label>
@@ -274,12 +269,14 @@ export default function PlacasCatalog({ catalog }) {
                 <Piece model={modelId} palette={palette} name={name.trim()} preview onFit={setFits} />
                 <div><strong>Vista previa ilustrativa</strong><p>{dimensions} aprox.</p><p>{palette.description}</p></div>
               </div>
-              <label>Versión
-                <select value={variant} onChange={(event) => setVariant(event.target.value)}>
-                  <option value="normal">Sin NFC</option><option value="nfc">Con NFC</option>
-                </select>
-              </label>
-              <label>Observaciones (opcional)<textarea name="notes" maxLength={400} rows={2} /></label>
+              <div className={styles.accessories}>
+                <button type="button" aria-pressed={withNfc} onClick={() => setWithNfc((enabled) => !enabled)}>
+                  NFC <span aria-hidden="true">{withNfc ? 'Sí' : 'No'}</span>
+                </button>
+                <button type="button" aria-pressed={withAirTag} onClick={() => setWithAirTag((enabled) => !enabled)}>
+                  AirTag <span aria-hidden="true">{withAirTag ? 'Sí' : 'No'}</span>
+                </button>
+              </div>
             </section>
             <aside className={styles.panel} aria-labelledby="summary-heading">
               <button type="submit" className="button button-primary">Añadir pieza al pedido</button>
@@ -296,7 +293,7 @@ export default function PlacasCatalog({ catalog }) {
                           <strong>{piece.name} · {piece.model}</strong>
                           {summary ? <dl>{piece.lines.map(([label, value]) => (
                             <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-                          ))}</dl> : <p>{piece.withNfc ? 'Con NFC' : 'Sin NFC'} · {piece.palette}</p>}
+                          ))}</dl> : <p>{piece.withNfc ? 'Con NFC' : 'Sin NFC'} · {piece.withAirTag ? 'Con AirTag' : 'Sin AirTag'} · {piece.palette}</p>}
                           <button type="button" className={styles.textLink} aria-label={`Quitar pieza ${index + 1}, ${piece.name}`}
                             onClick={() => removePiece(piece.id)}>Quitar pieza</button>
                         </li>

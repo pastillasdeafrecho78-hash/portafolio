@@ -5,8 +5,8 @@ import { WHATSAPP_NUMBER } from "@/lib/constants";
 import PlacasCatalog from "./PlacasCatalog";
 
 export const metadata: Metadata = {
-  title: "Placas NFC para mascotas | Think Deep",
-  description: "Personaliza una placa para el collar de tu perro. La versión NFC abre una ficha con tus datos de contacto.",
+  title: "Placas para mascotas con NFC y AirTag opcionales | Think Deep",
+  description: "Personaliza una placa para el collar de tu mascota. Elige su forma, nombre y colores, y agrega NFC o AirTag si lo necesitas.",
 };
 
 const catalog = {
