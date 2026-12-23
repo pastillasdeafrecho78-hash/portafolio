@@ -104,8 +104,6 @@ export default function PlacasCatalog({ catalog }) {
   const [withAirTag, setWithAirTag] = useState(false);
   const [colorsByModel, setColorsByModel] = useState({});
   const [pieces, setPieces] = useState([]);
-  const [summary, setSummary] = useState(false);
-  const summaryHeading = useRef(null);
 
   const custom = mode === 'custom';
   const model = catalog.models.find(({ id }) => id === modelId);
@@ -131,24 +129,19 @@ export default function PlacasCatalog({ catalog }) {
       ...current,
       [modelId]: { ...defaultColors, ...current[modelId], [part]: value },
     }));
-    setSummary(false);
   }
 
-  useEffect(() => {
-    if (summary) summaryHeading.current?.focus();
-  }, [summary]);
-
-  function addPiece(event) {
+  function submitOrder(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const pieceName = name.trim();
-    if (!pieceName) {
+    const adding = event.nativeEvent.submitter?.value === 'add';
+    if (!pieceName && (adding || !pieces.length)) {
       form.elements.name.setCustomValidity('Escribe un nombre para esta pieza.');
       form.elements.name.reportValidity();
       return;
     }
-    const lines = [
-      ['Producto', 'Placa para collar impresa en 3D'],
+    const lines = pieceName ? [
       ['Figura', model.name + (model.confirmed ? '' : ' (fabricación por confirmar)')],
       ['Nombre personalizado', pieceName],
       ['Tamaño aproximado', dimensions],
@@ -156,30 +149,31 @@ export default function PlacasCatalog({ catalog }) {
       ['NFC', withNfc ? 'Sí' : 'No'],
       ['AirTag', withAirTag ? 'Sí' : 'No'],
       ...(!fits ? [['Legibilidad', 'Solicito revisar el nombre y su tamaño antes de fabricar.']] : []),
-    ];
-    const piece = { id: crypto.randomUUID(), lines, name: pieceName, model: model.name, palette: palette.description, withNfc, withAirTag };
-    setPieces((current) => [...current, piece]);
-    setSummary(false);
-    setName('');
-    form.elements.name.focus({ preventScroll: true });
+    ] : null;
+    if (adding) {
+      const piece = { id: crypto.randomUUID(), lines, name: pieceName, model: model.name };
+      setPieces((current) => [...current, piece]);
+      setName('');
+      form.elements.name.focus({ preventScroll: true });
+      return;
+    }
+
+    if (!catalog.whatsapp) return;
+    const order = pieces.map((piece) => piece.lines);
+    if (lines) order.push(lines);
+    const message = [
+      'Hola, me gustaría pedir placas para collar.',
+      ...order.map((piece, index) => [
+        ...(order.length > 1 ? [`Pieza ${index + 1}`] : []),
+        ...piece.map(([label, value]) => `${label}: ${value}`),
+      ].join('\n')),
+    ].join('\n\n');
+    window.open(`https://wa.me/${catalog.whatsapp}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
   }
 
   function removePiece(id) {
     setPieces((current) => current.filter((piece) => piece.id !== id));
-    setSummary(false);
   }
-
-  const message = [
-    'Hola, me gustaría hacer este pedido.',
-    ...pieces.map((piece, index) => [
-      `Pieza ${index + 1}`,
-      ...piece.lines.map(([label, value]) => `${label}: ${value}`),
-    ].join('\n')),
-    `Cantidad: ${pieces.length}`,
-  ].join('\n\n');
-  const whatsappLink = catalog.whatsapp && pieces.length
-    ? `https://wa.me/${catalog.whatsapp}?text=${encodeURIComponent(message)}`
-    : null;
 
   const customMessage = 'Hola, quiero cotizar una placa para collar con diseño personalizado. Les comparto mi referencia por aquí.';
   const customLink = catalog.whatsapp ? `https://wa.me/${catalog.whatsapp}?text=${encodeURIComponent(customMessage)}` : null;
@@ -208,7 +202,6 @@ export default function PlacasCatalog({ catalog }) {
                 onChange={() => {
                   setModelId(item.id);
                   setMode('model');
-                  setSummary(false);
                 }}
               />
               <Piece model={item.id} palette={paletteFor(item.id)} />
@@ -219,7 +212,6 @@ export default function PlacasCatalog({ catalog }) {
           ))}
           <button type="button" className={styles.model} aria-pressed={custom} onClick={() => {
             setMode('custom');
-            setSummary(false);
             window.requestAnimationFrame(() => document.getElementById('diseno-personalizado')?.focus());
           }}>
             <Image
@@ -256,13 +248,15 @@ export default function PlacasCatalog({ catalog }) {
             <p>El WhatsApp comercial está pendiente de configuración.</p>}
         </section>
       ) : (
-        <form id="personalizar" className={styles.form} onSubmit={addPiece}
-          onChange={(event) => { event.target.setCustomValidity?.(''); setSummary(false); }}>
+        <form id="personalizar" className={styles.form} onSubmit={submitOrder}>
           <div className={styles.layout}>
             <section className={styles.panel}>
               <h2>Personaliza tu pieza</h2>
               <label>Nombre para la pieza
-                <input name="name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder="Ej. Luna" aria-describedby="name-help" />
+                <input name="name" required={!pieces.length} maxLength={80} value={name} onChange={(event) => {
+                  event.target.setCustomValidity('');
+                  setName(event.target.value);
+                }} placeholder="Ej. Luna" aria-describedby="name-help" />
               </label>
               <p id="name-help" role="status">{fits ? 'La personalización del nombre está incluida.' :
                 'El nombre supera el espacio legible de esta vista previa. Puedes solicitar una revisión por WhatsApp.'}</p>
@@ -279,39 +273,22 @@ export default function PlacasCatalog({ catalog }) {
                 </button>
               </div>
             </section>
-            <aside className={styles.panel} aria-labelledby="summary-heading">
-              <button type="submit" className="button button-primary">Añadir pieza al pedido</button>
-              <div className={styles.orderSummary}>
-                <h2 id="summary-heading" ref={summaryHeading} tabIndex={-1}>
-                  {summary ? 'Resumen de tu solicitud' : 'Tu pedido'}
-                </h2>
-                <p role="status">{pieces.length === 0 ? 'Aún no agregas piezas.' : pieces.length === 1 ? '1 pieza' : `${pieces.length} piezas`}</p>
-                {pieces.length > 0 && (
-                  <>
-                    <ol>
-                      {pieces.map((piece, index) => (
-                        <li key={piece.id} className={styles.orderPiece}>
-                          <strong>{piece.name} · {piece.model}</strong>
-                          {summary ? <dl>{piece.lines.map(([label, value]) => (
-                            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-                          ))}</dl> : <p>{piece.withNfc ? 'Con NFC' : 'Sin NFC'} · {piece.withAirTag ? 'Con AirTag' : 'Sin AirTag'} · {piece.palette}</p>}
-                          <button type="button" className={styles.textLink} aria-label={`Quitar pieza ${index + 1}, ${piece.name}`}
-                            onClick={() => removePiece(piece.id)}>Quitar pieza</button>
-                        </li>
-                      ))}
-                    </ol>
-                    {name.trim() && <p>Aún tienes una pieza por añadir al pedido.</p>}
-                    {summary ? (
-                      <>
-                        <p>Te confirmamos el diseño, los colores y la entrega por WhatsApp.</p>
-                        {whatsappLink ?
-                          <a className="button button-primary" href={whatsappLink} target="_blank" rel="noopener noreferrer">Continuar por WhatsApp</a> :
-                          <p>El WhatsApp comercial está pendiente de configuración.</p>}
-                      </>
-                    ) : <button type="button" className="button button-primary" onClick={() => setSummary(true)}>Revisar solicitud</button>}
-                  </>
-                )}
-              </div>
+            <aside className={styles.panel}>
+              {catalog.whatsapp ? (
+                <button type="submit" className="button button-primary">Enviar por WhatsApp</button>
+              ) : <p>El WhatsApp comercial está pendiente de configuración.</p>}
+              <button type="submit" value="add" className={styles.addPiece} disabled={!name.trim()}>Añadir otra pieza</button>
+              {pieces.length > 0 && (
+                <ul className={styles.orderPieces} aria-label="Piezas añadidas">
+                  {pieces.map((piece) => (
+                    <li key={piece.id} className={styles.orderPiece}>
+                      <strong>{piece.name} · {piece.model}</strong>
+                      <button type="button" className={styles.textLink} aria-label={`Quitar ${piece.name}`}
+                        onClick={() => removePiece(piece.id)}>Quitar</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </aside>
           </div>
         </form>

@@ -154,18 +154,6 @@
 .panel details summary { cursor: pointer; min-height: 44px; align-content: center; }
 .panel details p + p { margin-top: .6rem; }
 .panel :global(.button) { width: 100%; justify-content: center; text-align: center; }
-.orderSummary {
-  display: grid;
-  gap: 0.65rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--border);
-}
-
-.orderSummary h2 { margin: 0; scroll-margin-top: 6rem; }
-.orderSummary dl > div { padding: .55rem 0; border-bottom: 1px solid var(--border); }
-.orderSummary dt { color: #b7bfcb; font-size: .875rem; }
-.orderSummary dd { overflow-wrap: anywhere; white-space: pre-wrap; }
-
 @media (min-width: 720px) {
   .models { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .layout { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
@@ -254,8 +242,27 @@
 
 .main h2[id='diseno-personalizado'] { scroll-margin-top: 6rem; }
 
-.orderPiece { display: grid; gap: .35rem; padding: .75rem 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.orderPiece button { justify-self: start; min-height: 44px; }
+.addPiece {
+  min-height: 44px;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.addPiece:disabled { color: #a4a8b0; cursor: default; }
+
+.orderPieces { border-top: 1px solid var(--border); }
+
+.orderPiece {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 .75rem;
+  padding: .25rem 0;
+  overflow-wrap: anywhere;
+}
+
+.orderPiece button { min-height: 44px; }
 
 .portalLinks {
   display: flex;
